@@ -30,13 +30,12 @@ if not st.session_state.get("logged_in"):
         submitted = st.form_submit_button("Log in")
 
     if submitted:
-        user_ok = hmac.compare_digest(
-            username.encode(), st.secrets["APP_USERNAME"].encode()
-        )
-        password_ok = hmac.compare_digest(
-            password.encode(), st.secrets["APP_PASSWORD"].encode()
-        )
-        if user_ok and password_ok:
+        users = st.secrets["users"]
+        saved = users.get(username)
+
+        if saved is not None and hmac.compare_digest(
+            password.encode(), str(saved).encode()
+        ):
             st.session_state.logged_in = True
             st.rerun()
         else:
