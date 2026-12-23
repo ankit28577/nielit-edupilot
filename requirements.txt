@@ -1,0 +1,10 @@
+streamlit
+google-genai
+python-dotenv
+pandas
+pymupdf
+numpy
+python-docx
+reportlab
+openpyxl
+langgraph
