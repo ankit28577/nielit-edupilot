@@ -37,6 +37,7 @@ if not st.session_state.get("logged_in"):
             password.encode(), str(saved).encode()
         ):
             st.session_state.logged_in = True
+            st.session_state.username = username
             st.rerun()
         else:
             time.sleep(2)
@@ -2072,7 +2073,7 @@ elif module == "🧠 AI Command Center":
     if "agent_execution_logs" not in st.session_state:
         st.session_state["agent_execution_logs"] = []
 
-    USER_ID = "local_trainer"  # Replace with authenticated user ID when login is added.
+    USER_ID = st.session_state["username"]
 
     # Create the first conversation the first time this module is opened.
     if "current_conversation_id" not in st.session_state:
