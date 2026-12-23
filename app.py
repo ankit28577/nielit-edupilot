@@ -1,3 +1,4 @@
+import hmac
 import time
 from datetime import datetime
 import streamlit as st
@@ -14,6 +15,41 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded"
 )
+
+# --------------------------------------------------
+# LOGIN PAGE
+# --------------------------------------------------
+
+if not st.session_state.get("logged_in"):
+    st.title("🎓 NIELIT EduPilot AI")
+    st.subheader("Trainer Login")
+
+    with st.form("login_form"):
+        username = st.text_input("Username")
+        password = st.text_input("Password", type="password")
+        submitted = st.form_submit_button("Log in")
+
+    if submitted:
+        user_ok = hmac.compare_digest(
+            username.encode(), st.secrets["APP_USERNAME"].encode()
+        )
+        password_ok = hmac.compare_digest(
+            password.encode(), st.secrets["APP_PASSWORD"].encode()
+        )
+        if user_ok and password_ok:
+            st.session_state.logged_in = True
+            st.rerun()
+        else:
+            time.sleep(2)
+            st.error("Wrong username or password.")
+
+    st.stop()
+
+if st.sidebar.button("Log out"):
+    st.session_state.clear()
+    st.rerun()
+
+
 
 # --------------------------------------------------
 # CUSTOM CSS
