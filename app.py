@@ -4,6 +4,8 @@ from datetime import datetime
 import streamlit as st
 import pandas as pd
 from core.gemini_client import generate_response
+from core.ppt_maker import plan_slides, build_pptx
+from core.pdf_maker import make_pdf
 
 # --------------------------------------------------
 # PAGE CONFIGURATION
@@ -368,6 +370,14 @@ elif module == "🤖 AI Teaching Assistant":
             ["Simple English", "Hinglish", "Hindi"]
         )
 
+    duration_minutes = st.number_input(
+        "Lecture Duration (minutes)",
+        min_value=15,
+        max_value=240,
+        value=60,
+        step=15
+    )
+
     additional = st.text_area(
         "Additional Instructions",
         placeholder="Enter any additional requirements..."
@@ -387,6 +397,7 @@ Topic: {topic}
 Student Level: {level}
 Content Type: {content_type}
 Language: {language}
+Lecture Duration: {duration_minutes} minutes
 
 Additional Instructions:
 {additional}
@@ -400,6 +411,9 @@ Requirements:
 6. Include important points for examination.
 7. Include a short revision section.
 8. Avoid unnecessarily complicated language.
+9. Match the amount of material to the lecture duration.
+10. Begin with a time plan showing minutes for each section, adding up to
+    exactly {duration_minutes} minutes.
 """
 
             with st.spinner("Generating teaching material..."):
@@ -407,6 +421,8 @@ Requirements:
                 answer = generate_response(prompt)
 
             st.session_state["lecture"] = answer
+            st.session_state["lecture_info"] = (topic, f"{course} | {level}", language)
+            st.session_state.pop("lecture_ppt", None)
 
         else:
             st.warning("Please enter a topic.")
@@ -418,11 +434,45 @@ Requirements:
         st.markdown(st.session_state["lecture"])
 
         st.download_button(
-            "⬇️ Download Lecture Notes",
-            data=st.session_state["lecture"],
-            file_name="lecture_notes.txt",
-            mime="text/plain"
+            "⬇️ Download Lecture Notes (PDF)",
+            data=make_pdf("Lecture Notes", st.session_state["lecture"]),
+            file_name="lecture_notes.pdf",
+            mime="application/pdf",
+            use_container_width=True
         )
+
+        slide_count = st.number_input(
+            "Number of slides in PowerPoint",
+            min_value=5,
+            max_value=30,
+            value=15
+        )
+
+        if st.button("📊 Create PowerPoint", use_container_width=True):
+
+            ppt_topic, ppt_subtitle, ppt_language = st.session_state["lecture_info"]
+
+            try:
+                with st.spinner("Creating slides and finding pictures..."):
+                    slides = plan_slides(
+                        ppt_topic, st.session_state["lecture"], ppt_language,
+                        slide_count
+                    )
+                    st.session_state["lecture_ppt"] = build_pptx(
+                        ppt_topic, ppt_subtitle, slides
+                    )
+            except Exception as error:
+                st.error(f"PowerPoint Error: {error}. Please try again.")
+
+        if "lecture_ppt" in st.session_state:
+
+            st.download_button(
+                "⬇️ Download PowerPoint",
+                data=st.session_state["lecture_ppt"],
+                file_name="lecture_slides.pptx",
+                mime="application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                use_container_width=True
+            )
 
 
 # --------------------------------------------------
@@ -702,10 +752,10 @@ OUTPUT FORMAT:
                 st.write(f"📄 {source}")
 
         st.download_button(
-            "⬇️ Download Question Paper",
-            data=st.session_state["question_paper"],
-            file_name="NIELIT_Question_Paper.txt",
-            mime="text/plain",
+            "⬇️ Download Question Paper (PDF)",
+            data=make_pdf("Question Paper", st.session_state["question_paper"]),
+            file_name="NIELIT_Question_Paper.pdf",
+            mime="application/pdf",
             use_container_width=True
         )
 
@@ -856,10 +906,11 @@ INSTRUCTIONS:
                             seen.add(source)
 
                     st.download_button(
-                        "⬇️ Download Answer",
-                        data=answer,
-                        file_name="course_answer.txt",
-                        mime="text/plain"
+                        "⬇️ Download Answer (PDF)",
+                        data=make_pdf("Course Answer", answer),
+                        file_name="course_answer.pdf",
+                        mime="application/pdf",
+                        use_container_width=True
                     )
 
                 else:
@@ -1215,10 +1266,11 @@ Do not change official student records.
                     )
 
                     st.download_button(
-                        "⬇️ Download AI Report",
-                        data=st.session_state["student_ai_report"],
-                        file_name="Student_Performance_Report.txt",
-                        mime="text/plain"
+                        "⬇️ Download AI Report (PDF)",
+                        data=make_pdf("Student Performance Report", st.session_state["student_ai_report"]),
+                        file_name="Student_Performance_Report.pdf",
+                        mime="application/pdf",
+                        use_container_width=True
                     )
 
                 # Excel download
@@ -1436,10 +1488,10 @@ IMPORTANT INSTRUCTIONS:
         )
 
         st.download_button(
-            "⬇️ Download Training Plan",
-            data=st.session_state["training_plan"],
-            file_name="NIELIT_Training_Plan.txt",
-            mime="text/plain",
+            "⬇️ Download Training Plan (PDF)",
+            data=make_pdf("Training Plan", st.session_state["training_plan"]),
+            file_name="NIELIT_Training_Plan.pdf",
+            mime="application/pdf",
             use_container_width=True
         )
 
@@ -1552,16 +1604,6 @@ elif module == "📄 Academic Reports":
     import pandas as pd
     from datetime import date
     from docx import Document
-    from reportlab.platypus import (
-        SimpleDocTemplate,
-        Paragraph,
-        Spacer
-    )
-    from reportlab.lib.styles import getSampleStyleSheet
-    from reportlab.lib.pagesizes import A4
-    from reportlab.lib.units import inch
-    from reportlab.lib import colors
-    from xml.sax.saxutils import escape
 
     show_hero(
         "Academic Reporting Assistant",
@@ -1867,16 +1909,6 @@ IMPORTANT:
 
         st.markdown(report_text)
 
-        # Text download
-
-        st.download_button(
-            "⬇️ Download TXT Report",
-            data=report_text,
-            file_name="NIELIT_Academic_Report.txt",
-            mime="text/plain",
-            use_container_width=True
-        )
-
         # -----------------------------------
         # WORD DOCUMENT GENERATION
         # -----------------------------------
@@ -1938,90 +1970,9 @@ IMPORTANT:
             use_container_width=True
         )
 
-        # -----------------------------------
-        # PDF DOCUMENT GENERATION
-        # -----------------------------------
-
-        pdf_buffer = io.BytesIO()
-
-        pdf_document = SimpleDocTemplate(
-            pdf_buffer,
-            pagesize=A4,
-            rightMargin=45,
-            leftMargin=45,
-            topMargin=45,
-            bottomMargin=45
-        )
-
-        styles = getSampleStyleSheet()
-
-        story = []
-
-        story.append(
-            Paragraph(
-                "<b>NIELIT Academic Report</b>",
-                styles["Title"]
-            )
-        )
-
-        story.append(Spacer(1, 15))
-
-        story.append(
-            Paragraph(
-                escape(
-                    st.session_state["academic_report_title"]
-                ),
-                styles["Heading2"]
-            )
-        )
-
-        story.append(Spacer(1, 12))
-
-        for line in report_text.splitlines():
-
-            line = line.strip()
-
-            if not line:
-                story.append(Spacer(1, 6))
-                continue
-
-            safe_line = escape(line)
-
-            if line.startswith("#"):
-                story.append(
-                    Paragraph(
-                        escape(line.lstrip("# ").strip()),
-                        styles["Heading2"]
-                    )
-                )
-
-            elif line.startswith("- ") or line.startswith("* "):
-
-                story.append(
-                    Paragraph(
-                        "&#8226; " + escape(line[2:]),
-                        styles["BodyText"]
-                    )
-                )
-
-            else:
-
-                story.append(
-                    Paragraph(
-                        safe_line,
-                        styles["BodyText"]
-                    )
-                )
-
-            story.append(Spacer(1, 5))
-
-        pdf_document.build(story)
-
-        pdf_buffer.seek(0)
-
         st.download_button(
             "📕 Download PDF Report",
-            data=pdf_buffer.getvalue(),
+            data=make_pdf("NIELIT Academic Report", report_text),
             file_name="NIELIT_Academic_Report.pdf",
             mime="application/pdf",
             use_container_width=True
@@ -2165,6 +2116,14 @@ elif module == "🧠 AI Command Center":
             if message.get("agent_name") and message["role"] == "assistant":
                 st.caption(f"Specialist Agent: {message['agent_name']}")
             st.markdown(message["content"])
+            if message["role"] == "assistant":
+                st.download_button(
+                    "⬇️ Download PDF",
+                    data=make_pdf(message.get("agent_name") or "EduPilot AI", message["content"]),
+                    file_name=f"edupilot_answer_{message['id']}.pdf",
+                    mime="application/pdf",
+                    key=f"pdf_{message['id']}"
+                )
 
     with st.form("command_center_chat_form", clear_on_submit=True):
         user_request = st.text_area(
