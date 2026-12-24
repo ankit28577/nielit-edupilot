@@ -8,3 +8,6 @@ python-docx
 reportlab
 openpyxl
 langgraph
+python-pptx
+requests
+markdown
